@@ -47,6 +47,33 @@ appelle la fonction qui renvoie `"ouaf"`. Aucune méthode `parler` n'est ajouté
 Le domaine reste fermé : un type absent des listes provoque `type_inconnu`.
 Ajouter un nouveau type ou une spécialisation demande une nouvelle compilation.
 
+## Partager une préparation
+
+`domaine<Animal, Chien, Chat>` fixe la racine `Animal` et l'ordre des types.
+On peut préparer un objet avant de construire ses méthodes.
+
+```cpp
+using Animaux = domaine<Animal, Chien, Chat>;
+Chien chien;
+auto prepare = Animaux::preparer(chien);
+
+auto parler = creer_methode<std::string_view(const Animal&)>(
+    domaines<Animaux>{}, [](const Animal&) -> std::string_view { return "Bonjour"; });
+auto caresser = creer_methode<void(Animal&)>(
+    domaines<Animaux>{}, [](Animal&) { /* Modifier l'objet si nécessaire. */ });
+
+parler(prepare);
+caresser(prepare);
+```
+
+La référence garde l'adresse de l'objet et son indice dans le domaine. L'objet
+doit rester vivant à la même adresse et conserver son type dynamique.
+`preparer_constante` permet de choisir la lecture seule. Un objet vu sous son
+type concret `final` a un indice connu à la compilation, même si ses données
+changent à l'exécution. Le [guide d'utilisation](documentation/utilisation.md#réutiliser-une-référence-préparée)
+décrit aussi la construction d'un descripteur `constexpr`. Voir
+[l'exemple complet](exemples/06_objets_modifiables.cpp).
+
 ## Essayer
 
 Il faut CMake 3.25 ou supérieur, un compilateur C++23 avec RTTI et exceptions,
@@ -79,10 +106,10 @@ l'[aide aux diagnostics](documentation/reference.md#comprendre-une-erreur).
 
 ## Évolutions prévues
 
-Les évolutions prévues sont de préparer les références depuis un domaine,
-d'hériter d'un domaine et de ses méthodes, d'accepter les fonctions membres avec
-la forme `methode(objet, arguments…)`, puis de permettre la préparation et les
-appels admissibles à la compilation, avec un indice intégré aux classes.
+Les évolutions prévues incluent l'héritage d'un domaine et de ses méthodes,
+l'acceptation des fonctions membres sous la forme `methode(objet, arguments…)`,
+l'évaluation constante des appels admissibles et l'intégration d'un indice
+dans les classes.
 
 La préparation portée par le domaine reprend la
 [proposition de jll63](https://github.com/Boumg/mini-openmethod/issues/6#issuecomment-6301317986).

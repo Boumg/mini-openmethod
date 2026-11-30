@@ -20,6 +20,7 @@ La [référence API](reference.md) rassemble son contrat et les diagnostics.
   paramètres ordinaires et projette les signatures sur les positions polymorphes.
 - `mini_openmethod/detail/index_types.hpp` fournit les recherches RTTI linéaire
   et hachée, avec validation du type exact.
+- `mini_openmethod/domaine.hpp` valide une racine et une liste ordonnée et prépare les objets.
 - `mini_openmethod/reference_preparee.hpp` décrit une référence non propriétaire
   et son indice déjà validé, liés à une racine et une liste ordonnée de types.
 - `mini_openmethod/configuration.hpp` détecte les capacités activées et expose
@@ -336,11 +337,11 @@ des inconnus restent identiques. Les comparaisons d'algorithmes doivent mesurer
 l'appel complet en plus de la recherche isolée.
 
 Au-delà de 8 types, `traits_liste` construit au premier accès un `index_types`
-local statique constant, partagé par les méthodes utilisant la même liste.
+local statique constant, partagé par les préparations et les méthodes utilisant la même liste.
 L'initialisation est synchronisée par C++ ; les recherches ultérieures ne
 modifient rien. Ce n'est pas un registre extensible. La table des spécialisations
 reste calculée à la compilation, tandis que cet index auxiliaire est construit
-à l'exécution car les adresses RTTI ne sont pas connues par `consteval`.
+à l'exécution car le hachage convertit les adresses RTTI en entiers, ce qui est interdit en expression constante.
 
 Un hachage multiplicatif des adresses choisit une case dans un tableau de taille
 puissance de deux, au moins deux fois le nombre de types. Le sondage linéaire
@@ -352,9 +353,24 @@ collisions et le repli gardent un pire cas linéaire. Les tableaux n'allouent pa
 Le [banc d'indexation](performances.md#choix-du-seuil-dindexation) documente
 le choix du seuil ; celui-ci n'est pas un optimum universel.
 
-`methode::preparer<Position>(objet)` valide le type et construit une
-`reference_preparee<Base, Liste, Modifiable>` contenant un pointeur et un indice privé.
-Le paramètre `Modifiable`, faux par défaut, correspond à la qualification de la position.
+`domaine<Racine, Types...>` valide explicitement la racine polymorphe et
+la liste ordonnée. Dans `domaines<...>`, la racine doit correspondre à celle
+de la signature. La résolution C++23 et celle par réflexion C++26 reçoivent
+la même liste canonique `liste_types<Types...>`.
+
+`domaine::preparer` déduit les droits depuis l'objet et `preparer_constante`
+choisit la lecture seule. `methode::preparer<Position>` fournit les droits
+de la signature au même mécanisme de préparation. Les trois entrées
+construisent une `reference_preparee<Base, Liste, Modifiable>` avec un
+pointeur vers la racine qualifiée et un indice privé.
+
+Pour un objet reçu sous un type concret `final`, une recherche dans la liste
+des types à la compilation fournit l'indice sans identification RTTI. Un
+objet reçu sous un type non final exige l'identification du type exact.
+À l'exécution, ce chemin utilise l'indexation RTTI existante. En évaluation
+constante, il compare linéairement les types avec
+`std::type_info::operator==`, disponible en expression constante en C++23. L'objet et la conversion vers la racine doivent
+être admissibles en expression constante pour que le descripteur le soit.
 L'appel préparé calcule directement la case de dispatch. Les ajustements
 d'héritage restent ceux de l'appel ordinaire, notamment le `dynamic_cast` vers
 une base virtuelle. La préparation n'appelle aucune spécialisation.

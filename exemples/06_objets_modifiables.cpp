@@ -8,7 +8,12 @@ struct Chat : Animal {};
 
 int main() {
     using namespace mini_openmethod;
-    using Animaux = liste_types<Chien, Chat>;
+    using Animaux = domaine<Animal, Chien, Chat>;
+    Chien chien;
+    Chat chat;
+    Animal& animal = chien;
+    const auto prepare = Animaux::preparer(animal);
+
     auto nourrir = creer_methode<void(Animal&, int)>(
         domaines<Animaux, argument_ordinaire>{},
         [](Chien& chien, int quantite) { chien.energie += 2 * quantite; },
@@ -16,11 +21,7 @@ int main() {
     auto lire = creer_methode<int(const Animal&)>(
         domaines<Animaux>{}, [](const Animal& animal) { return animal.energie; });
 
-    Chien chien;
-    Chat chat;
-    Animal& animal = chien;
     nourrir(animal, 3);
-    const auto prepare = nourrir.preparer(animal);
     nourrir(prepare, 2);
     nourrir(chat, 4);
     const int energie = lire(prepare); // Conversion vers un acces constant.

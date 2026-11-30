@@ -3,7 +3,8 @@ include("${doctest_DIR}/doctest.cmake")
 
 add_executable(tests_mini_openmethod lanceur_tests.cpp
     test_methode.cpp test_arguments.cpp test_objets_modifiables.cpp test_arguments_mesures.cpp
-    test_indexation.cpp test_traits.cpp test_domaines.cpp test_resolution.cpp)
+    test_indexation.cpp test_traits.cpp test_domaines.cpp test_resolution.cpp
+    test_preparation_domaine.cpp)
 configurer_executable(tests_mini_openmethod)
 target_link_libraries(tests_mini_openmethod PRIVATE doctest::doctest)
 if(NOT DEFINED MINI_OPENMETHOD_REFLEXION_ATTENDUE)
@@ -36,6 +37,7 @@ add_test(NAME compatibilite_paquet
         -P "${CMAKE_CURRENT_SOURCE_DIR}/verifier_version_paquet.cmake")
 
 function(ajouter_refus nom motif)
+    cmake_parse_arguments(PARSE_ARGV 2 refus "REGEX" "CAUSE" "")
     set(arguments_generateur -G "${CMAKE_GENERATOR}")
     if(CMAKE_GENERATOR_PLATFORM)
         list(APPEND arguments_generateur -A "${CMAKE_GENERATOR_PLATFORM}")
@@ -55,7 +57,8 @@ function(ajouter_refus nom motif)
         "-DMINI_OPENMETHOD_REFLEXION=${MINI_OPENMETHOD_REFLEXION_ACTIVE}"
         "-DOPTIONS_REFLEXION=${MINI_OPENMETHOD_OPTIONS_REFLEXION}"
         "-DSOURCE_REFUSEE=${CMAKE_CURRENT_SOURCE_DIR}/refus/${nom}.cpp"
-        "-DMOTIF_ATTENDU=${motif}")
+        "-DMOTIF_ATTENDU=${motif}" "-DMOTIF_REGEX=${refus_REGEX}"
+        "-DCAUSE_ATTENDUE=${refus_CAUSE}")
 endfunction()
 ajouter_refus(ambiguite_double "Ambiguite : plusieurs specialisations maximales")
 ajouter_refus(ambiguite_simple "Ambiguite : plusieurs specialisations maximales")
@@ -99,3 +102,49 @@ else()
 endif()
 ajouter_refus(appel_constant_modifiable "${diagnostic_appel}")
 ajouter_refus(appel_prepare_constant_modifiable "${diagnostic_appel}")
+
+ajouter_refus(preparation_domaine_temporaire "La preparation exige un objet persistant")
+ajouter_refus(preparation_domaine_racine "La racine explicite du domaine doit correspondre a la signature")
+foreach(cas IN ITEMS liste ordre appel_racine droits)
+    ajouter_refus(preparation_domaine_${cas} "${diagnostic_appel}")
+endforeach()
+ajouter_refus(indice_statique_non_final "Un type final est requis pour garantir l'indice statique")
+ajouter_refus(indice_statique_absent "Type absent de la liste ordonnee du domaine")
+ajouter_refus(indice_statique_racine "Type incompatible avec la racine ou la qualification du domaine")
+ajouter_refus(indice_statique_volatile "Type incompatible avec la racine ou la qualification du domaine")
+
+if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    set(diagnostic_source_constexpr "C2131")
+    # C2131 et C7595 peuvent viser la meme evaluation immediate selon MSVC.
+    # Conserver l'emplacement de l'expression en cause dans le motif.
+    set(diagnostic_source_consteval [[preparation_domaine_consteval_source\.cpp\((7|9)(,[0-9]+)?\): +error C(2131|7595)]])
+    set(diagnostic_locale [[preparation_domaine_locale\.cpp\(13(,[0-9]+)?\): +error C(2131|7595)]])
+    set(options_source_consteval REGEX CAUSE "'obtenir_animal'")
+    set(options_locale REGEX CAUSE "'chiot'")
+    set(diagnostic_type_inconnu [[preparation_domaine_constante_type_inconnu\.cpp\(15(,[0-9]+)?\): +error C2131]])
+    set(options_type_inconnu REGEX CAUSE "indice_constant")
+    set(diagnostic_fabrication "C2248")
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    set(diagnostic_source_constexpr "non-constexpr function 'obtenir_animal'")
+    set(diagnostic_source_consteval "${diagnostic_source_constexpr}")
+    set(diagnostic_locale "'chiot' is not a constant expression")
+    set(diagnostic_type_inconnu "subexpression not valid in a constant expression")
+    set(options_type_inconnu CAUSE "throw type_inconnu{}")
+    set(diagnostic_fabrication "calling a private constructor")
+else()
+    set(diagnostic_source_constexpr "call to non-")
+    set(diagnostic_source_consteval "${diagnostic_source_constexpr}")
+    set(diagnostic_locale "is not a constant expression")
+    set(diagnostic_type_inconnu "error: expression .*<throw-expression>.* is not a constant expression|error: call to non-.*type_inconnu")
+    set(options_type_inconnu REGEX CAUSE "indice_constant")
+    set(diagnostic_fabrication "is private within this context")
+endif()
+ajouter_refus(preparation_domaine_constexpr_source "${diagnostic_source_constexpr}")
+ajouter_refus(preparation_domaine_consteval_source "${diagnostic_source_consteval}" ${options_source_consteval})
+ajouter_refus(preparation_domaine_locale "${diagnostic_locale}" ${options_locale})
+ajouter_refus(preparation_domaine_constante_type_inconnu "${diagnostic_type_inconnu}" ${options_type_inconnu})
+ajouter_refus(preparation_domaine_fabrication "${diagnostic_fabrication}")
+foreach(cas IN ITEMS domaine_temporaire_explicite domaine_constante_temporaire_explicite
+                     domaine_temporaire_derive methode_temporaire_explicite)
+    ajouter_refus(preparation_${cas} "La preparation exige un objet persistant")
+endforeach()

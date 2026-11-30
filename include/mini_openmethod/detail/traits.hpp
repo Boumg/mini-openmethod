@@ -2,6 +2,7 @@
 #include <mini_openmethod/detail/index_types.hpp>
 #include <mini_openmethod/detail/traits_fonction.hpp>
 #include <mini_openmethod/domaines.hpp>
+#include <boost/mp11/algorithm.hpp>
 #include <boost/mp11/set.hpp>
 #include <array>
 #include <concepts>
@@ -30,6 +31,10 @@ using types_uniques = boost::mp11::mp_is_set<boost::mp11::mp_list<Types...>>;
 template<class Liste> struct traits_liste;
 template<class... Types>
 struct traits_liste<liste_types<Types...>> {
+    using liste = liste_types<Types...>;
+    template<class> static constexpr bool racine_compatible = true;
+    template<class Type>
+    static constexpr std::size_t position = boost::mp11::mp_find<liste, Type>::value;
     using tuple = std::tuple<Types...>;
     static constexpr std::size_t taille = sizeof...(Types);
     template<class Base>
@@ -47,5 +52,17 @@ struct traits_liste<liste_types<Types...>> {
             return index.indice(type);
         }
     }
+    /** Identifie le type exact en evaluation constante, sans construire d'index RTTI. */
+    static constexpr std::size_t indice_constant(const std::type_info& type) {
+        std::size_t resultat = 0;
+        if (((type == typeid(Types) || (++resultat, false)) || ...)) return resultat;
+        throw type_inconnu{};
+    }
 };
+template<class Racine, class... Types>
+struct traits_liste<domaine<Racine, Types...>> : traits_liste<liste_types<Types...>> {
+    template<class Base> static constexpr bool racine_compatible = std::same_as<Base, Racine>;
+};
+template<class Descripteur>
+using liste_canonique = typename traits_liste<Descripteur>::liste;
 } // namespace mini_openmethod::detail

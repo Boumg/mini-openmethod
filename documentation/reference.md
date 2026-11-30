@@ -5,6 +5,7 @@
 Cette page sert à retrouver une règle précise. Pour apprendre par l'exemple,
 commencer par le guide d'utilisation. Tous les noms ci-dessous appartiennent
 à `mini_openmethod` ; inclure `<mini_openmethod/methode.hpp>` suffit pour l'API.
+Pour la préparation seule, inclure `<mini_openmethod/domaine.hpp>`.
 Les noms de `mini_openmethod::detail` restent internes.
 
 ## Repères de l'API publique
@@ -12,6 +13,10 @@ Les noms de `mini_openmethod::detail` restent internes.
 | Élément | Rôle |
 | --- | --- |
 | `liste_types<Types...>` | Liste ordonnée des types dynamiques exacts acceptés à une position |
+| `domaine<Racine, Types...>` | Domaine fermé réutilisable dont la racine polymorphe est explicite |
+| `Domaine::preparer(objet)` | Prépare un objet en conservant ses droits d'accès |
+| `Domaine::preparer_constante(objet)` | Prépare un objet avec les seuls droits de lecture |
+| `Domaine::indice_statique<Type>()` | Donne l'indice d'un type concret `final` du domaine à la compilation |
 | `argument_ordinaire` | Marque une position transmise aux fonctions sans participer au dispatch |
 | `domaines<Descripteurs...>` | Associe un descripteur à chaque argument de la signature |
 | `creer_methode<Signature>(domaines<...>{}, fonctions...)` | Construit une méthode en déduisant les types des fonctions |
@@ -20,6 +25,7 @@ Les noms de `mini_openmethod::detail` restent internes.
 | `operation.preparer<Position>(objet)` | Valide le type et retourne une référence préparée pour cette position |
 | `reference_preparee<Base, Liste, Modifiable>` | Référence non propriétaire conservant l'objet et son indice validé |
 | `reference.objet()` | Donne accès à l'objet d'origine, avec les droits de la référence préparée |
+| `reference.indice()` | Lit l’indice validé du type exact dans la liste ordonnée |
 | `type_inconnu` | Exception signalant un type dynamique absent du domaine |
 | `reflexion_active` | Booléen constant indiquant le générateur de tables sélectionné |
 
@@ -33,7 +39,10 @@ Il faut exactement un descripteur par argument, dans le même ordre :
 using Description = domaines<argument_ordinaire, Animaux, argument_ordinaire, Supports>;
 ```
 
-`Animaux` et `Supports` sont des alias de `liste_types<...>`.
+`Animaux` et `Supports` peuvent désigner une `liste_types<...>` ou un
+`domaine<Racine, Types...>`. La racine explicite doit correspondre au type
+de la position, sans son éventuel `const`. Les deux formes utilisent la
+même liste ordonnée pour la résolution et pour l'identité des références.
 
 - Il faut **exactement une ou deux positions dispatchées**, désignées par des
   listes de types. Zéro ou trois positions dispatchées sont refusées.
@@ -118,12 +127,26 @@ des traitements et données adaptés, ou une synchronisation externe.
 ## Préparer un objet
 
 ```cpp
+using Animaux = domaine<Animal, Chien, Chat>;
+auto reference = Animaux::preparer(objet);
+auto lecture = Animaux::preparer_constante(objet);
+```
+
+Le domaine est disponible indépendamment des méthodes. Les deux fonctions
+prennent une lvalue non volatile compatible avec la racine. `preparer`
+déduit les droits de l'objet et `preparer_constante` choisit la lecture seule.
+Les temporaires sont refusés même lorsque le type de référence est fourni
+explicitement comme argument de template.
+
+Pour demander la qualification de la signature, utiliser la forme existante.
+
+```cpp
 auto reference = operation.preparer<Position>(objet);
 ```
 
 - `Position` désigne la position dans la **signature complète**, à partir de zéro.
   `preparer(objet)` équivaut à `preparer<0>(objet)`.
-- La position doit exister et avoir un descripteur `liste_types<...>`.
+- La position doit exister et avoir un descripteur `liste_types<...>` ou `domaine<...>`.
 - L'objet doit être une lvalue compatible avec la racine et ses droits `const`.
   Les temporaires sont refusés, même pour une position en lecture seule.
 - Le type dynamique exact est validé immédiatement ; s'il est absent de la
@@ -140,9 +163,24 @@ références préparées. Les arguments ordinaires restent présents et inchang�
 Mélanger un objet brut et une référence préparée dans un double dispatch n'est
 pas une forme d'appel prise en charge.
 
+### Évaluation constante
+
+`Domaine::indice_statique<Type>()` est `consteval`. Il accepte un type final
+listé dans le domaine, avec ou sans `const`. Une référence dont le type
+statique est une classe non finale peut désigner un descendant et passe par
+l'identification du type exact, y compris sous évaluation constante.
+
+Les fonctions de préparation sont `constexpr`. Une initialisation
+`constexpr` ou un appel immédiat peut produire un descripteur si le type exact
+est identifiable et que la conversion du pointeur et sa valeur sont
+admissibles en expression constante. Une source fournie par une fonction
+ordinaire reste utilisable dans un appel à l'exécution. Un pointeur vers un
+objet local détruit pendant l'évaluation ne peut pas sortir de celle-ci.
+L'appel de la méthode et de ses traitements reste dynamique.
+
 ## Utiliser une référence préparée
 
-Le type retourné dépend de la position de la méthode :
+Le type retourné dépend des droits de la préparation :
 
 | Position | Type préparé | Retour de `objet()` |
 | --- | --- | --- |
@@ -158,9 +196,9 @@ de même racine et de même liste ordonnée. La conversion inverse est interdite
 Une référence préparée elle-même déclarée `const` conserve ses droits :
 `const reference_preparee<Base, Liste, true>` permet encore de modifier l'objet.
 
-`objet()` est un accesseur `const noexcept` qui restitue la référence à la
-racine, sans identification RTTI ni vérification de durée de vie.
-Il ne retourne pas automatiquement une référence au type dérivé.
+`objet()` restitue la référence au sous-objet de type racine et
+`indice()` lit l'indice validé. Les deux accesseurs sont `constexpr` et
+n'ajoutent aucune identification RTTI ni vérification de durée de vie.
 
 La référence préparée ne possède pas l'objet. Celui-ci doit rester vivant à
 la même adresse et conserver son type dynamique. Son remplacement ou son
@@ -169,8 +207,8 @@ reste permis ; ces changements sont visibles lors des appels suivants.
 
 Une référence peut servir à une autre méthode compatible avec sa racine,
 sa liste ordonnée et ses droits d'accès. Elle n'est pas liée aux captures ni
-à l'adresse de la méthode initiale et reste utilisable après déplacement de
-celle-ci. Les éventuels ajustements d'héritage virtuel restent nécessaires ;
+à l'adresse de la méthode initiale et reste utilisable après son déplacement
+ou sa destruction. Les éventuels ajustements d'héritage virtuel restent nécessaires ;
 la préparation ne supprime pas tous les usages possibles de RTTI.
 
 ## Comprendre une erreur
@@ -181,8 +219,8 @@ incorrects et sont compilés séparément par les tests de refus.
 
 | Diagnostic ou situation | Cause | Correction minimale | Exemple |
 | --- | --- | --- | --- |
-| `Un descripteur par argument est requis` | Le nombre de descripteurs diffère de la signature | Ajouter une liste ou `argument_ordinaire` pour chaque position | [Descripteurs manquants](../tests/refus/descripteurs_nombre.cpp) |
-| `Descripteur invalide` | Un descripteur n'est ni une liste ni le marqueur ordinaire | Utiliser `liste_types<...>` ou `argument_ordinaire` | [Descripteur incorrect](../tests/refus/descripteur_invalide.cpp) |
+| `Un descripteur par argument est requis` | Le nombre de descripteurs diffère de la signature | Donner une liste, un domaine explicite ou `argument_ordinaire` pour chaque position | [Descripteurs manquants](../tests/refus/descripteurs_nombre.cpp) |
+| `Descripteur invalide` | Un descripteur ne correspond à aucune forme admise | Utiliser `liste_types<...>`, `domaine<...>` ou `argument_ordinaire` | [Descripteur incorrect](../tests/refus/descripteur_invalide.cpp) |
 | `Une ou deux positions polymorphes sont requises` | Zéro ou plus de deux listes de types | Garder une ou deux positions dispatchées ; marquer les autres ordinaires si leur type ne doit pas sélectionner la fonction | [Zéro position](../tests/refus/sans_polymorphe.cpp), [trois positions](../tests/refus/trois_polymorphes.cpp) |
 | `La signature exige des references lvalue non volatiles` | Position dispatchée par valeur, pointeur, `&&` ou `volatile` | Employer `Base&` ou `const Base&` | [Pointeur](../tests/refus/polymorphe_pointeur.cpp) |
 | `Les bases doivent etre polymorphes` | La racine n'a aucune fonction virtuelle | Utiliser une racine polymorphe, par exemple avec un destructeur virtuel | [Racine non polymorphe](../tests/refus/base_non_polymorphe.cpp) |
@@ -199,6 +237,9 @@ incorrects et sont compilés séparément par les tests de refus.
 | `Une position ordinaire ne peut pas etre preparee` | La position choisie porte `argument_ordinaire` | Préparer une position dispatchée | [Position ordinaire](../tests/refus/preparation_ordinaire.cpp) |
 | `Objet incompatible avec la racine ou la qualification const` | Objet constant pour une position modifiable, ou racine incompatible | Utiliser un objet compatible avec cette position | [Objet constant](../tests/refus/preparation_constante_modifiable.cpp) |
 | Aucune surcharge d'appel compatible, notamment `C2665` sous MSVC | Objet constant ou référence préparée en lecture seule transmis à une position modifiable ; autres arguments incompatibles | Respecter les types et droits annoncés, ainsi que la forme tout brut ou tout préparé | [Appel constant](../tests/refus/appel_constant_modifiable.cpp), [appel préparé constant](../tests/refus/appel_prepare_constant_modifiable.cpp) |
+| `La racine explicite du domaine doit correspondre a la signature` | Racines différentes | Employer le type racine de la position lors de la déclaration du domaine | [Racine explicite](../tests/refus/preparation_domaine_racine.cpp) |
+| `Un type final est requis pour garantir l'indice statique` | Le type concret peut avoir des descendants | Passer l'objet à `preparer` pour identifier le type exact | [Type non final](../tests/refus/indice_statique_non_final.cpp) |
+| Source ou pointeur inadmissible en expression constante | Fonction source non `constexpr` ou durée de vie locale pendant l'évaluation | Préparer dynamiquement ou employer une source admissible de durée de vie suffisante | [Source non constante](../tests/refus/preparation_domaine_constexpr_source.cpp), [objet local](../tests/refus/preparation_domaine_locale.cpp) |
 
 Sans aucune spécialisation, le diagnostic est `Au moins une specialisation est requise`.
 Ce cas se corrige en fournissant au moins un traitement lors de la construction.

@@ -133,9 +133,19 @@ Quand le même objet est traité plusieurs fois, son type peut être validé une
 seule fois. En reprenant `parler` et `chien` du premier exemple :
 
 ```cpp
-auto chien_prepare = parler.preparer(chien);
+using DomaineAnimaux = domaine<Animal, Chien, Chat>;
+auto chien_prepare = DomaineAnimaux::preparer(chien);
 auto resultat = parler(chien_prepare);
 ```
+
+Cette préparation peut précéder la construction de `parler`. La méthode peut
+déclarer `DomaineAnimaux` ou `liste_types<Chien, Chat>` pour une position de
+racine `Animal`. D'autres opérations compatibles peuvent reprendre la même
+référence. Pour choisir la lecture seule, utiliser
+`DomaineAnimaux::preparer_constante(chien)`.
+
+Avec `parler.preparer(chien)`, la signature de la méthode fixe les droits
+d'accès de la référence.
 
 `preparer(objet)` signifie `preparer<0>(objet)`. Les positions commencent à zéro
 et désignent les arguments de la **signature complète**.
@@ -166,6 +176,21 @@ compilation. L'appel préparé réutilise directement les indices. La référenc
 ne possède pas l'objet : celui-ci doit rester vivant à la même adresse, avec
 le même type dynamique. Un remplacement de l'objet exige une nouvelle préparation.
 Les changements de ses données restent visibles.
+
+Un objet concret `final` a un indice connu à la compilation. On peut l'associer
+à un objet local modifiable à l'exécution. Avec un objet admissible de stockage
+statique, on peut aussi construire le descripteur en expression constante.
+
+```cpp
+struct Lapin final : Animal {};
+using Lapins = domaine<Animal, Lapin>;
+static const Lapin lapin;
+constexpr auto prepare = Lapins::preparer(lapin);
+static_assert(&prepare.objet() == &lapin);
+static_assert(prepare.indice() == Lapins::indice_statique<Lapin>());
+```
+
+La préparation constante laisse l'appel des spécialisations à l'exécution.
 
 La préparation peut être utile pour les appels répétés ; elle n'est pas
 systématiquement plus rapide sur les petits domaines. La [référence API](reference.md)
