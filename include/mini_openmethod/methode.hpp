@@ -2,7 +2,7 @@
 #include <mini_openmethod/detail/arguments.hpp>
 #include <mini_openmethod/detail/resolution.hpp>
 #include <mini_openmethod/detail/traits.hpp>
-#include <mini_openmethod/domaines.hpp>
+#include <mini_openmethod/domaine.hpp>
 #include <mini_openmethod/reference_preparee.hpp>
 #include <array>
 #include <concepts>
@@ -22,7 +22,7 @@ class methode<Retour(Arguments...), domaines<Descripteurs...>, Fonctions...> {
     static_assert(sizeof...(Arguments) == sizeof...(Descripteurs),
                   "Un descripteur par argument est requis");
     static_assert((detail::descripteur_valide<Descripteurs> && ...),
-                  "Descripteur invalide : liste_types ou argument_ordinaire requis");
+                  "Descripteur invalide : liste_types, domaine ou argument_ordinaire requis");
 };
 /**
  * Methode externe validee pour toutes les combinaisons du domaine.
@@ -175,21 +175,18 @@ public:
      * Les temporaires sont refuses pour eviter une reference immediatement pendante.
      */
     template<std::size_t Position = 0, class Objet>
-    [[nodiscard]] auto preparer(Objet&& objet) const {
+    [[nodiscard]] constexpr auto preparer(Objet&& objet) const {
         static_assert(Position < arite_totale, "Position de preparation hors de la signature");
-        static_assert(std::is_lvalue_reference_v<Objet>, "La preparation exige un objet persistant, pas un temporaire");
-        if constexpr (Position < arite_totale && std::is_lvalue_reference_v<Objet>) {
+        if constexpr (Position < arite_totale) {
             using Domaine = std::tuple_element_t<Position, tuple_listes>;
             static_assert(!std::same_as<Domaine, argument_ordinaire>,
                           "Une position ordinaire ne peut pas etre preparee");
             if constexpr (!std::same_as<Domaine, argument_ordinaire>) {
                 using Parametre = detail::parametre<std::tuple_element_t<Position, tuple_arguments>, Domaine>;
-                constexpr bool compatible = std::is_convertible_v<
-                    std::remove_reference_t<Objet>*, typename Parametre::objet*>;
-                static_assert(compatible, "Objet incompatible avec la racine ou la qualification const de cette position");
-                if constexpr (compatible) {
-                    return typename Parametre::reference(objet, liste<Position>::indice(typeid(objet)));
-                }
+                using DomaineExplicite = detail::domaine_explicite<
+                    typename Parametre::base, detail::liste_canonique<Domaine>>;
+                return DomaineExplicite::template preparer_avec_acces<Parametre::modifiable>(
+                    std::forward<Objet>(objet));
             }
         }
     }

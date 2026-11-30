@@ -10,6 +10,8 @@ template<class Descripteur>
 inline constexpr bool descripteur_valide = false;
 template<class... Types>
 inline constexpr bool descripteur_valide<liste_types<Types...>> = true;
+template<class Racine, class... Types>
+inline constexpr bool descripteur_valide<domaine<Racine, Types...>> = true;
 template<>
 inline constexpr bool descripteur_valide<argument_ordinaire> = true;
 
@@ -24,7 +26,9 @@ struct parametre {
     static_assert(std::is_polymorphic_v<base>, "Les bases doivent etre polymorphes");
     static_assert(traits_liste<Descripteur>::template valide<base>,
                   "Domaine invalide : types uniques, non qualifies, publics et non ambigus requis");
-    using reference = reference_preparee<base, Descripteur, modifiable>;
+    static_assert(traits_liste<Descripteur>::template racine_compatible<base>,
+                  "La racine explicite du domaine doit correspondre a la signature");
+    using reference = reference_preparee<base, liste_canonique<Descripteur>, modifiable>;
     using prepare = const reference&;
     template<class Specialise>
     static constexpr bool accepte = reference_classe<Specialise>
@@ -59,8 +63,9 @@ struct description_arguments<domaines<Descripteurs...>> {
         boost::mp11::mp_at<descripteurs, Indice>, argument_ordinaire>>;
     using positions = boost::mp11::mp_rename<boost::mp11::mp_copy_if<
         boost::mp11::mp_iota_c<sizeof...(Descripteurs)>, est_polymorphe>, sequence_positions>;
-    using domaines_polymorphes = boost::mp11::mp_rename<
-        boost::mp11::mp_remove<descripteurs, argument_ordinaire>, domaines>;
+    using listes_polymorphes = boost::mp11::mp_transform<
+        liste_canonique, boost::mp11::mp_remove<descripteurs, argument_ordinaire>>;
+    using domaines_polymorphes = boost::mp11::mp_rename<listes_polymorphes, domaines>;
     template<class Fonction>
     using signature = typename projection_signature<
         typename traits_fonction<Fonction>::arguments, positions>::type;

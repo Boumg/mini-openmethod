@@ -13,72 +13,16 @@ déclaration, avec des erreurs détectées aussi tôt que possible.
 
 | Ordre | Évolution | Utilité |
 | --- | --- | --- |
-| 1 | [Préparer les références depuis le domaine](#1-préparer-les-références-depuis-le-domaine) | Partager une préparation entre plusieurs méthodes compatibles. |
-| 2 | [Hériter d'un domaine et de ses méthodes](#2-hériter-dun-domaine-et-de-ses-méthodes) | Enrichir un ensemble existant sans le recopier. |
-| 3 | [Accepter directement les fonctions membres](#3-accepter-directement-les-fonctions-membres) | Appeler un membre sous la forme `methode(objet, arguments…)`. |
-| 4 | [Préparation constante et indice dans les classes](#4-préparation-constante-et-indice-dans-les-classes) | Déplacer la préparation, et les appels admissibles, vers la compilation. |
+| 1 | [Hériter d'un domaine et de ses méthodes](#1-hériter-dun-domaine-et-de-ses-méthodes) | Enrichir un ensemble existant sans le recopier. |
+| 2 | [Accepter directement les fonctions membres](#2-accepter-directement-les-fonctions-membres) | Appeler un membre sous la forme `methode(objet, arguments…)`. |
+| 3 | [Préparation constante et indice dans les classes](#3-préparation-constante-et-indice-dans-les-classes) | Évaluer les appels admissibles à la compilation. |
 
-Les exemples ci-dessous illustrent l'usage recherché. **Leur syntaxe est une
-proposition ; ils ne compilent pas avec l'API actuelle.** Aujourd'hui,
+Les exemples ci-dessous illustrent l'usage recherché. **Leur syntaxe reste
+provisoire.** Aujourd'hui,
 `domaines<...>` décrit les domaines des arguments d'une méthode. Le domaine
 envisagé ici pourrait aussi regrouper les méthodes et leur résolution.
 
-## 1. Préparer les références depuis le domaine
-
-**Origine : cette proposition vient de jll63, auteur de Boost.OpenMethod**,
-dans [son commentaire de l'issue #6](https://github.com/Boumg/mini-openmethod/issues/6#issuecomment-6301317986).
-Elle est reprise dans l'[issue #7](https://github.com/Boumg/mini-openmethod/issues/7).
-
-### Usage recherché
-
-Aujourd'hui, `nourrir.preparer(chien)` produit une référence qui garde l'adresse
-de **ce chien** et son indice de type. Cette référence est déjà réutilisable par
-une autre méthode compatible, comme `taquiner`. La proposition rendrait cette
-indépendance visible : on préparerait l'objet depuis le domaine, sans avoir
-besoin d'une méthode.
-
-```cpp
-// Proposition de syntaxe, pas encore disponible.
-using Animaux = domaine<Chien, Chat>;
-auto chien_prepare = Animaux::preparer(chien);
-nourrir(chien_prepare);
-taquiner(chien_prepare);
-```
-
-Chaque méthode utiliserait l'indice préparé pour consulter sa propre table.
-En double dispatch, deux objets seraient préparés indépendamment puis combinés
-dans les appels. La racine et les droits d'accès restent à exprimer dans l'API
-finale ; une liste de types ne suffit pas à les choisir sans ambiguïté.
-
-### Ce qui serait mémorisé
-
-La référence conserverait l'objet et **son indice de type dans le domaine**.
-Elle ne mémoriserait ni méthode, ni fonction sélectionnée, ni résultat d'appel.
-L'indice d'un type et le numéro d'une spécialisation sont deux informations
-différentes : `nourrir` et `taquiner` ont chacune leur propre résolution.
-
-Les [tables de dispatch](tables_dispatch.md) sont **déjà partagées** entre les
-instances d'un même type de méthode, et l'index RTTI entre les utilisations d'une
-même liste. L'évolution concerne l'entrée de l'API de préparation.
-
-### Garanties à conserver
-
-- Identifier le type réel exact et refuser les types absents du domaine, même
-  s'ils dérivent d'un type connu. Une référence `Chien&` peut désigner un `Loup`.
-- Réutiliser la référence seulement avec la même racine, la même liste ordonnée
-  de types et des qualifications compatibles. Préserver `const` et empêcher la
-  fabrication d'un couple objet/indice arbitraire.
-- Garder une référence non propriétaire : l'objet doit rester vivant, à la même
-  adresse et avec le même type dynamique. La durée de vie d'une méthode ne doit
-  pas conditionner celle de la référence ; les temporaires restent refusés.
-- Conserver `methode::preparer<Position>` pour les usages existants, en lui
-  faisant déléguer la préparation au mécanisme commun.
-
-Cette réorganisation ne promet pas un appel plus rapide : les appels préparés
-évitent déjà une nouvelle identification, et certaines conversions d'héritage
-peuvent encore nécessiter RTTI.
-
-## 2. Hériter d'un domaine et de ses méthodes
+## 1. Hériter d'un domaine et de ses méthodes
 
 ### Usage recherché
 
@@ -115,7 +59,7 @@ resterait une extension ultérieure si un besoin concret apparaît.
 Cette composition resterait effectuée à la compilation. Elle n'introduirait
 pas d'enregistrement de nouveaux types pendant l'exécution.
 
-## 3. Accepter directement les fonctions membres
+## 2. Accepter directement les fonctions membres
 
 ### Usage recherché
 
@@ -149,16 +93,15 @@ référence. Lier durablement un membre à un objet, ou utiliser un service sép
 comme `imprimante.afficher(animal)`, demande un contrat distinct pour identifier
 le receveur, les arguments de dispatch et leurs durées de vie.
 
-## 4. Préparation constante et indice dans les classes
+## 3. Préparation constante et indice dans les classes
 
 ### Usage recherché
 
-Calculer la préparation à la compilation lorsque c'est possible, puis permettre
-à une classe de porter directement son indice dans un domaine. L'appel de la
+Permettre à une classe de porter directement son indice dans un domaine. L'appel de la
 méthode préparée pourrait lui aussi être évalué à la compilation lorsque les
 objets, les conversions et la spécialisation choisie le permettent.
 
-La préparation constante est déjà envisagée dans l'[issue #7](https://github.com/Boumg/mini-openmethod/issues/7).
+La [préparation constante](reference.md#évaluation-constante) permet déjà de construire le descripteur à la compilation.
 L'intégration de l'indice dans les classes et l'évaluation constante du traitement
 prolongent cette piste. Il faut distinguer trois niveaux :
 
@@ -169,7 +112,7 @@ prolongent cette piste. Il faut distinguer trois niveaux :
 | Appel constant | Préparation et exécution de la spécialisation sur des données admissibles. | Utilisation du résultat déjà calculé. |
 
 Les tables actuelles sont déjà construites à la compilation. Cette évolution
-étendrait l'évaluation constante à la préparation et, lorsque possible, à l'appel :
+étendrait l'évaluation constante à l'appel.
 
 ```cpp
 // Proposition de syntaxe ; suppose un objet et une méthode compatibles constexpr.
