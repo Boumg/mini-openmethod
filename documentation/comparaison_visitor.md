@@ -332,10 +332,10 @@ Voir [les références préparées](reference.md#utiliser-une-référence-prépa
 
 Cette représentation se rapproche d'un variant de pointeurs typés ou de
 `std::reference_wrapper` : les deux portent un discriminant disponible avant
-l'appel. La préparation depuis un
-domaine, décrite dans la [feuille de route](evolutions.md#1-préparer-les-références-depuis-le-domaine),
-est une évolution d'API prévue ; le partage entre méthodes compatibles existe
-déjà avec `methode::preparer`.
+l'appel. `domaine<Racine, Types...>::preparer` permet de construire cette
+référence avant les méthodes. La préparation via `methode::preparer` déduit
+la racine et les droits d'accès de la signature. Voir le
+[contrat de préparation](reference.md#préparer-un-objet).
 
 ## Performances : distinguer le mécanisme et les mesures
 

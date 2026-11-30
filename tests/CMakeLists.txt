@@ -37,6 +37,7 @@ add_test(NAME compatibilite_paquet
         -P "${CMAKE_CURRENT_SOURCE_DIR}/verifier_version_paquet.cmake")
 
 function(ajouter_refus nom motif)
+    cmake_parse_arguments(PARSE_ARGV 2 refus "REGEX" "CAUSE" "")
     set(arguments_generateur -G "${CMAKE_GENERATOR}")
     if(CMAKE_GENERATOR_PLATFORM)
         list(APPEND arguments_generateur -A "${CMAKE_GENERATOR_PLATFORM}")
@@ -56,7 +57,8 @@ function(ajouter_refus nom motif)
         "-DMINI_OPENMETHOD_REFLEXION=${MINI_OPENMETHOD_REFLEXION_ACTIVE}"
         "-DOPTIONS_REFLEXION=${MINI_OPENMETHOD_OPTIONS_REFLEXION}"
         "-DSOURCE_REFUSEE=${CMAKE_CURRENT_SOURCE_DIR}/refus/${nom}.cpp"
-        "-DMOTIF_ATTENDU=${motif}")
+        "-DMOTIF_ATTENDU=${motif}" "-DMOTIF_REGEX=${refus_REGEX}"
+        "-DCAUSE_ATTENDUE=${refus_CAUSE}")
 endfunction()
 ajouter_refus(ambiguite_double "Ambiguite : plusieurs specialisations maximales")
 ajouter_refus(ambiguite_simple "Ambiguite : plusieurs specialisations maximales")
@@ -113,13 +115,17 @@ ajouter_refus(indice_statique_volatile "Type incompatible avec la racine ou la q
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     set(diagnostic_source_constexpr "C2131")
-    set(diagnostic_source_consteval "C7595")
-    set(diagnostic_locale "C7595")
+    # C2131 et C7595 peuvent viser la meme evaluation immediate selon MSVC.
+    # Conserver l'emplacement de l'expression en cause dans le motif.
+    set(diagnostic_source_consteval [[preparation_domaine_consteval_source\.cpp\((7|9)(,[0-9]+)?\): +error C(2131|7595)]])
+    set(diagnostic_locale [[preparation_domaine_locale\.cpp\(13(,[0-9]+)?\): +error C(2131|7595)]])
+    set(options_source_consteval REGEX CAUSE "see usage of 'obtenir_animal'")
+    set(options_locale REGEX CAUSE "object that does not have static storage duration")
     set(diagnostic_fabrication "C2248")
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     set(diagnostic_source_constexpr "non-constexpr function 'obtenir_animal'")
     set(diagnostic_source_consteval "${diagnostic_source_constexpr}")
-    set(diagnostic_locale "pointer to 'chiot' is not a constant expression")
+    set(diagnostic_locale "pointer to subobject of 'chiot' is not a constant expression")
     set(diagnostic_fabrication "calling a private constructor")
 else()
     set(diagnostic_source_constexpr "call to non-")
@@ -128,6 +134,10 @@ else()
     set(diagnostic_fabrication "is private within this context")
 endif()
 ajouter_refus(preparation_domaine_constexpr_source "${diagnostic_source_constexpr}")
-ajouter_refus(preparation_domaine_consteval_source "${diagnostic_source_consteval}")
-ajouter_refus(preparation_domaine_locale "${diagnostic_locale}")
+ajouter_refus(preparation_domaine_consteval_source "${diagnostic_source_consteval}" ${options_source_consteval})
+ajouter_refus(preparation_domaine_locale "${diagnostic_locale}" ${options_locale})
 ajouter_refus(preparation_domaine_fabrication "${diagnostic_fabrication}")
+foreach(cas IN ITEMS domaine_temporaire_explicite domaine_constante_temporaire_explicite
+                     domaine_temporaire_derive methode_temporaire_explicite)
+    ajouter_refus(preparation_${cas} "La preparation exige un objet persistant")
+endforeach()

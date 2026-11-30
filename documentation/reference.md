@@ -135,6 +135,8 @@ auto lecture = Animaux::preparer_constante(objet);
 Le domaine est disponible indépendamment des méthodes. Les deux fonctions
 prennent une lvalue non volatile compatible avec la racine. `preparer`
 déduit les droits de l'objet et `preparer_constante` choisit la lecture seule.
+Les temporaires sont refusés même lorsque le type de référence est fourni
+explicitement comme argument de template.
 
 Pour demander la qualification de la signature, utiliser la forme existante.
 

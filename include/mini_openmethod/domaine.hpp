@@ -56,10 +56,24 @@ public:
             std::forward<Objet>(objet));
     }
 
+    // Un Objet explicite peut produire un parametre const T&. Cette surcharge
+    // intercepte les rvalues qui se lieraient autrement a cette reference.
+    template<class Objet>
+        requires std::is_lvalue_reference_v<Objet>
+    static constexpr void preparer(std::remove_reference_t<Objet>&& objet) {
+        (void)preparer(std::move(objet));
+    }
+
     /** Prepare un lvalue avec les seuls droits de lecture. */
     template<class Objet>
     [[nodiscard]] static constexpr auto preparer_constante(Objet&& objet) {
         return preparer_avec_acces<false>(std::forward<Objet>(objet));
+    }
+
+    template<class Objet>
+        requires std::is_lvalue_reference_v<Objet>
+    static constexpr void preparer_constante(std::remove_reference_t<Objet>&& objet) {
+        (void)preparer_constante(std::move(objet));
     }
 
     /** Indice garanti par un type concret final, sans objet ni identification RTTI. */

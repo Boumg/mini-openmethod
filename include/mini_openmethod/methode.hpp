@@ -190,6 +190,13 @@ public:
             }
         }
     }
+    // Protege aussi un appel avec le type Objet fourni explicitement.
+    template<std::size_t Position = 0, class Objet>
+        requires std::is_lvalue_reference_v<Objet>
+    constexpr void preparer(std::remove_reference_t<Objet>&& objet) const {
+        (void)preparer<Position>(std::move(objet));
+    }
+
     /** Appel sans nouvelle identification RTTI ; chaque reference doit rester valide. */
     Retour operator()(typename detail::parametre<Arguments, Listes>::prepare... arguments) {
         if constexpr (arite == arite_totale) {

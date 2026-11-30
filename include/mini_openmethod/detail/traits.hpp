@@ -55,7 +55,7 @@ struct traits_liste<liste_types<Types...>> {
     /** Identifie le type exact en evaluation constante, sans construire d'index RTTI. */
     static constexpr std::size_t indice_constant(const std::type_info& type) {
         std::size_t resultat = 0;
-        if (((&type == &typeid(Types) || (++resultat, false)) || ...)) return resultat;
+        if (((type == typeid(Types) || (++resultat, false)) || ...)) return resultat;
         throw type_inconnu{};
     }
 };

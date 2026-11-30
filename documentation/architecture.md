@@ -368,8 +368,8 @@ Pour un objet reçu sous un type concret `final`, une recherche dans la liste
 des types à la compilation fournit l'indice sans identification RTTI. Un
 objet reçu sous un type non final exige l'identification du type exact.
 À l'exécution, ce chemin utilise l'indexation RTTI existante. En évaluation
-constante, il compare linéairement les adresses des identités de type
-fournies par le compilateur. L'objet et la conversion vers la racine doivent
+constante, il compare linéairement les types avec
+`std::type_info::operator==`, disponible en expression constante en C++23. L'objet et la conversion vers la racine doivent
 être admissibles en expression constante pour que le descripteur le soit.
 L'appel préparé calcule directement la case de dispatch. Les ajustements
 d'héritage restent ceux de l'appel ordinaire, notamment le `dynamic_cast` vers

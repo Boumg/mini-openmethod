@@ -43,8 +43,8 @@ pas de relancer les chronométrages.
 
 ## Voir la suite du projet
 
-La [feuille de route](evolutions.md) présente les évolutions prévues, avec des
-exemples : références préparées depuis un domaine, héritage de domaines,
-fonctions membres, préparation et appels constants avec un indice intégré aux
-classes. Elle précise l'origine des propositions et distingue ces priorités des
-pistes complémentaires et de l'API disponible aujourd'hui.
+La [référence de l'API](reference.md#préparer-un-objet) décrit la préparation
+depuis un domaine, y compris en évaluation constante. La
+[feuille de route](evolutions.md) présente les évolutions prévues, dont
+l'héritage de domaines, l'appel direct de fonctions membres, l'évaluation
+constante des appels et l'intégration d'un indice aux classes.

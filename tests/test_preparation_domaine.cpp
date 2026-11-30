@@ -121,3 +121,18 @@ TEST_CASE("La preparation dynamique reconnait le descendant exact ou le rejette"
         domaines<liste_types<Chien, Chat>>{}, [](const Animal& animal) { return animal.energie; });
     CHECK_THROWS_AS((void)lire.preparer(chiot), type_inconnu);
 }
+
+TEST_CASE("Un type de reference explicite accepte une lvalue constante") {
+    const Chiot chiot;
+    const auto prepare = Animaux::preparer<const Chien&>(chiot);
+    const auto lecture = Animaux::preparer_constante<const Chien&>(chiot);
+    auto lire = creer_methode<int(const Animal&)>(
+        domaines<Liste>{}, [](const Animal& animal) { return animal.energie; });
+    const auto par_methode = lire.preparer<0, const Chien&>(chiot);
+    CHECK(&prepare.objet() == &chiot);
+    CHECK(&lecture.objet() == &chiot);
+    CHECK(&par_methode.objet() == &chiot);
+    CHECK(prepare.indice() == Animaux::indice_statique<Chiot>());
+    CHECK(lecture.indice() == prepare.indice());
+    CHECK(par_methode.indice() == prepare.indice());
+}
